@@ -1,3 +1,5 @@
+![Infrastructure hybride Azure](https://repository-images.githubusercontent.com/1170515616/e21a45d5-2a2f-424d-9a22-538cc73c9bcd)
+
 # Azure hybride
 
 Construire une infrastructure hybride entre un site local et Azure : réseau, accès d'administration, déploiement applicatif et supervision.
