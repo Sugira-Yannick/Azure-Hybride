@@ -6,6 +6,9 @@ Construire une infrastructure hybride entre un site local et Azure : réseau, ac
 
 **Lire le cours :** https://sugira-yannick.github.io/Azure-Hybride/
 
+**Anatomy interactive :** https://sugira-yannick.github.io/Azure-Hybride/Azure_Kubernetes_Anatomy.html
+31 briques en 8 zones, 8 trajets simulés et des captures reconstituées, du réseau Azure au cluster AKS.
+
 ## Au programme
 
 - VPN site à site IPsec : négociation, SA, chiffrement

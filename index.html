@@ -4,7 +4,7 @@
 <meta name="robots" content="noindex">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Module Académique : Azure hybride, connectivité, sécurité et exploitation</title>
+  <title>Azure hybride : connectivité, sécurité et exploitation</title>
   <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
   <script>mermaid.initialize({startOnLoad:false, theme:'neutral', securityLevel:'loose', flowchart:{htmlLabels:true}});</script>
   <style>
@@ -72,9 +72,9 @@ code,pre,kbd,samp{font-family:"JetBrains Mono",ui-monospace,Consolas,monospace!i
 <body>
 <div class="page">
   <section class="hero">
-    <p class="eyebrow">Module Académique</p>
-    <h1>Module Académique : Azure hybride, connectivité, sécurité et exploitation</h1>
-    <p class="hero-copy">Reconstruction académique ultra-approfondie orientée maîtrise — Formation d'un architecte réseau d'exception (Niveau 500%+)</p>
+    <p class="eyebrow">Cours réseau et cloud</p>
+    <h1>Azure hybride, connectivité, sécurité et exploitation</h1>
+    <p class="hero-copy">Relier un site local à Azure, protéger les accès, déployer une application et superviser l'ensemble.</p>
     <div class="hero-grid">
 <div class="hero-card"><strong>Analogie</strong><span>Modèle systémique et vision d’ensemble</span></div>
 <div class="hero-card"><strong>Architecture</strong><span>Fondamentaux et mécanismes détaillés</span></div>
@@ -129,7 +129,7 @@ code,pre,kbd,samp{font-family:"JetBrains Mono",ui-monospace,Consolas,monospace!i
       </section>
       <section class="panel">
         <h2 class="side-title">Principe du module</h2>
-        <p class="note">Reconstruction visuelle basée sur le modèle du projet, avec conservation du contenu complet et des schémas Mermaid du module source.</p>
+        <p class="note">Une analogie pour situer le sujet, puis l’architecture, les mécanismes pas à pas, les commandes, les pièges courants et la méthode de diagnostic.</p>
       </section>
     </aside>
     <main class="main" id="content">
@@ -190,10 +190,10 @@ graph TD
     A[On-Premise / Cluster] -->|IPSec/IKE Site-to-Site| B[VPN Gateway Azure]
     B --> C[VNet Région 1]
     C --> D[Subnet Workload]
-    D --> E[VM GLPI]
-    E -->|TCP 3306 via VPN| F[VM MariaDB On-Prem]
-    C -->|VNet Peering| G[VNet Région 2]
-    G --> H[VM Debian Multi-Région]
+    D --> H[VM Debian France Central]
+    E -->|TCP 3306 par la passerelle de la région 1| F[VM MariaDB On-Prem]
+    C -->|VNet Peering avec transit| G[VNet Région 2]
+    G --> E[VM GLPI North Europe]
     C --> I[Azure BastionSubnet]
     I -->|SSH via Portail| E
     C --> J[NSG / Segmentation]
@@ -358,13 +358,15 @@ $VNetNE = New-AzVirtualNetwork -Name "VNet-NE" -ResourceGroupName "RG-NE" -Locat
 
 # VM
 $Cred = Get-Credential
-New-AzVM -ResourceGroupName "RG-FR" -Location "FranceCentral" -Name "VM-Debian-FR" -VirtualNetworkName "VNet-FR" -SubnetName "Subnet-FR" -Image "Debian:debian-11:11:latest" -Size "Standard_B2s" -Credential $Cred -PublicIpAddressName "PublicIP-FR"</code></pre>
+New-AzVM -ResourceGroupName "RG-FR" -Location "FranceCentral" -Name "VM-Debian-FR" -VirtualNetworkName "VNet-FR" -SubnetName "Subnet-FR" -Image "Debian:debian-13:13:latest" -Size "Standard_B2s" -Credential $Cred -PublicIpAddressName "PublicIP-FR"
+# VM GLPI : même commande avec RG-NE, NorthEurope, VNet-NE et Subnet-NE</code></pre>
 
                 <h3>VNet Peering (bi-directionnel)</h3>
                 <pre><code># Peering FR → NE
-Add-AzVirtualNetworkPeering -Name "FR-to-NE" -VirtualNetwork $VNetFR -RemoteVirtualNetworkId $VNetNE.Id -AllowVirtualNetworkAccess
+Add-AzVirtualNetworkPeering -Name "FR-to-NE" -VirtualNetwork $VNetFR -RemoteVirtualNetworkId $VNetNE.Id -AllowVirtualNetworkAccess -AllowGatewayTransit
 # Peering NE → FR
-Add-AzVirtualNetworkPeering -Name "NE-to-FR" -VirtualNetwork $VNetNE -RemoteVirtualNetworkId $VNetFR.Id -AllowVirtualNetworkAccess</code></pre>
+Add-AzVirtualNetworkPeering -Name "NE-to-FR" -VirtualNetwork $VNetNE -RemoteVirtualNetworkId $VNetFR.Id -AllowVirtualNetworkAccess -UseRemoteGateways</code></pre>
+                <p>La passerelle VPN est dans <code>VNet-FR</code> et la VM GLPI dans <code>VNet-NE</code>. <code>AllowGatewayTransit</code> partage la passerelle, <code>UseRemoteGateways</code> permet à l’autre réseau de l’emprunter. La passerelle doit exister avant ces commandes et ne pas être de niveau Basic. Côté site, le tunnel doit aussi connaître la plage <code>10.2.0.0/16</code>.</p>
 
                 <div class="law-box">
                     <p><strong>Loi</strong> : un peering opérationnel exige une configuration des deux côtés. Oublier un sens crée une asymétrie difficile à diagnostiquer.</p>
@@ -377,8 +379,14 @@ Add-AzVirtualNetworkPeering -Name "NE-to-FR" -VirtualNetwork $VNetNE -RemoteVirt
                 </ul>
                 <pre><code>sudo apt update
 sudo apt install ufw -y
-sudo ufw allow from 10.0.0.0/8
-sudo ufw enable</code></pre>
+# SSH : seulement depuis AzureBastionSubnet (ici 10.1.1.0/26)
+sudo ufw allow from 10.1.1.0/26 to any port 22 proto tcp
+# Web : seulement depuis les deux VNets, à compléter avec la plage du site local
+sudo ufw allow from 10.1.0.0/16 to any port 80,443 proto tcp
+sudo ufw allow from 10.2.0.0/16 to any port 80,443 proto tcp
+sudo ufw enable
+sudo ufw status numbered</code></pre>
+                <p>Chaque règle nomme une source et un port. Ouvrir <code>10.0.0.0/8</code> donnerait accès à tous les ports depuis plus de 16 millions d’adresses, VNets voisins et site local compris.</p>
 
                 <h3>Déploiement applicatif : LAMP, WordPress, GLPI</h3>
                 <h4>Apache + PHP (base)</h4>
@@ -386,10 +394,12 @@ sudo ufw enable</code></pre>
 apt install apache2 mariadb-server mariadb-client php libapache2-mod-php php-cli php-mysql php-zip php-curl php-xml wget -y</code></pre>
 
                 <h4>Vérification Apache / PHP</h4>
-                <pre><code>echo "&lt;?php phpinfo(); ?&gt;" &gt; /var/www/html/test.php</code></pre>
+                <pre><code>echo "&lt;?php phpinfo(); ?&gt;" &gt; /var/www/html/test.php
+# Une fois la page vérifiée dans le navigateur, la supprimer : elle expose la configuration
+rm /var/www/html/test.php</code></pre>
 
                 <h4>Sécurisation MariaDB</h4>
-                <pre><code>mysql_secure_installation</code></pre>
+                <pre><code>mariadb-secure-installation</code></pre>
 
                 <h4>WordPress (base locale)</h4>
                 <pre><code>cd /var/www/html/
@@ -405,7 +415,7 @@ cp wp-config-sample.php wp-config.php</code></pre>
                 <pre><code>apt install mariadb-server
 systemctl enable mariadb.service
 
-mysql -u root
+mariadb -u root
 
 CREATE DATABASE glpi;
 CREATE USER 'glpibdd'@'10.2.0.4' IDENTIFIED BY 'StrongPassword';
@@ -413,7 +423,11 @@ GRANT ALL PRIVILEGES ON glpi.* TO 'glpibdd'@'10.2.0.4';
 FLUSH PRIVILEGES;
 quit
 
+# Dans /etc/mysql/mariadb.conf.d/50-server.cnf, remplacer 127.0.0.1
+# par l'adresse privée du serveur de base :
+# bind-address = ADRESSE_PRIVEE_DU_SERVEUR
 systemctl restart mariadb</code></pre>
+                <p><code>10.2.0.4</code> est l’adresse privée de la VM GLPI dans <code>Subnet-NE</code>. Par défaut, MariaDB n’écoute que sur <code>127.0.0.1</code> : sans <code>bind-address</code>, la connexion par le VPN est refusée même si le compte est bon.</p>
 
                 <h3>Observabilité : Azure Monitor, Service Health, Zabbix</h3>
                 <ul>
@@ -468,7 +482,7 @@ sudo systemctl status wazuh-manager</code></pre>
             <!-- Section Raisonnement -->
             <section id="raisonnement" class="module-section">
                 <div class="section-header">
-                    <span class="section-tag">Méthode Expert</span>
+                    <span class="section-tag">Méthode</span>
                     <h2>5. Démarche de l'architecte cloud et réseau</h2>
                 </div>
 
@@ -621,8 +635,8 @@ sudo systemctl status wazuh-manager</code></pre>
         
       <section class="panel"><footer class="page-footer">
 
-        <p>Module Académique Azure hybride — Reconstruction pour la Maîtrise Expert 500%+</p>
-        <p>© Format pédagogique HTML — Contenu figé et validé.</p>
+        <p>Azure hybride : connectivité, sécurité et exploitation</p>
+        <p>Yannick Sugira · Licence CC BY-NC-SA 4.0</p>
     
       </footer></section>
     </main>
